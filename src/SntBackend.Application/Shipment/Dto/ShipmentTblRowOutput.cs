@@ -28,5 +28,6 @@ namespace SntBackend.Application.Shipment.Dto
         public string customer_service { get; set; }
         public string customer_service_name { get; set; }
         public string shp_job_rep_sales_name { get; set; }
+        public string TaxInvoiceDate { get; set; }
     }
 }

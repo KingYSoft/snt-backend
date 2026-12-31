@@ -163,6 +163,39 @@ namespace SntBackend.Application.Shipment
                     continue;
                 }
 
+                if (string.Equals(key, "taxInvoiceDate", StringComparison.OrdinalIgnoreCase))
+                {
+                    if (item.op == "between")
+                    {
+                        var taxInvoiceWhere = string.Empty;
+                        if (!string.IsNullOrWhiteSpace(item.start) && DateTime.TryParse(item.start, out var startDate))
+                        {
+                            var paramNameStart = $"@p{dp.ParameterNames.Count()}";
+                            taxInvoiceWhere += $" AND ah.ah_invoicedate >= {paramNameStart} ";
+                            dp.Add(paramNameStart, startDate);
+                        }
+                        if (!string.IsNullOrWhiteSpace(item.end) && DateTime.TryParse(item.end, out var endDate))
+                        {
+                            var paramNameEnd = $"@p{dp.ParameterNames.Count()}";
+                            taxInvoiceWhere += $" AND ah.ah_invoicedate < {paramNameEnd} ";
+                            dp.Add(paramNameEnd, endDate.AddDays(1));
+                        }
+                        if (!string.IsNullOrEmpty(taxInvoiceWhere))
+                        {
+                            parts.Add($@" AND EXISTS (
+    SELECT 1
+    FROM AccTransactionHeader ah
+    INNER JOIN JobHeader jh ON jh.jh_pk = ah.ah_jh
+    WHERE jh.jh_parentid = t.js_pk
+      AND jh.jh_parenttablecode = 'JS'
+      AND ah.ah_iscancelled = 0
+      {taxInvoiceWhere}
+) ");
+                        }
+                    }
+                    continue;
+                }
+
                 if (item.op == "between")
                 {
                     if (!string.IsNullOrWhiteSpace(item.start) && DateTime.TryParse(item.start, out var startDate))
@@ -274,7 +307,8 @@ SELECT t.*,
     jobHeader.operation_name,
     customerService.customer_service,
     customerService.customer_service_name,
-    sales.shp_job_rep_sales_name
+    sales.shp_job_rep_sales_name,
+    taxInvoice.TaxInvoiceDate
 FROM PageShipments t
 OUTER APPLY (
     SELECT TOP 1
@@ -366,6 +400,15 @@ OUTER APPLY (
       AND jh.jh_parenttablecode = 'JS'
     ORDER BY jh.jh_pk
 ) sales
+OUTER APPLY (
+    SELECT TOP 1 CONVERT(varchar(10), ah.ah_invoicedate, 23) AS TaxInvoiceDate
+    FROM AccTransactionHeader ah
+    INNER JOIN JobHeader jh ON jh.jh_pk = ah.ah_jh
+    WHERE jh.jh_parentid = t.js_pk
+      AND jh.jh_parenttablecode = 'JS'
+      AND ah.ah_iscancelled = 0
+    ORDER BY ah.ah_invoicedate DESC
+) taxInvoice
 ";
             dp.Add("skipCount", input.SkipCount);
             dp.Add("takeCount", input.MaxResultCount);
@@ -491,7 +534,8 @@ SELECT t.*,
     jobHeader.sales_name,
     jobHeader.operation_name,
     customerService.customer_service_name,
-    sales.shp_job_rep_sales_name
+    sales.shp_job_rep_sales_name,
+    taxInvoice.TaxInvoiceDate
 FROM FilteredShipments t
 OUTER APPLY (
     SELECT TOP 1
@@ -578,6 +622,15 @@ OUTER APPLY (
       AND jh.jh_parenttablecode = 'JS'
     ORDER BY jh.jh_pk
 ) sales
+OUTER APPLY (
+    SELECT TOP 1 CONVERT(varchar(10), ah.ah_invoicedate, 23) AS TaxInvoiceDate
+    FROM AccTransactionHeader ah
+    INNER JOIN JobHeader jh ON jh.jh_pk = ah.ah_jh
+    WHERE jh.jh_parentid = t.js_pk
+      AND jh.jh_parenttablecode = 'JS'
+      AND ah.ah_iscancelled = 0
+    ORDER BY ah.ah_invoicedate DESC
+) taxInvoice
 ORDER BY t.js_pk DESC
 OPTION (RECOMPILE)
 ";
@@ -621,6 +674,7 @@ OPTION (RECOMPILE)
                 new() { key = "sales_name", title = "Sales" },
                 new() { key = "operation_name", title = "Operation" },
                 new() { key = "customer_service_name", title = "Customer Service" },
+                new() { key = "TaxInvoiceDate", title = "Tax Invoice Date" },
                 new() { key = "js_goodsdescription", title = "Goods Description" }
             };
             var columns = SjcExcelExportHelper.ResolveColumns(input.columns, defaults);

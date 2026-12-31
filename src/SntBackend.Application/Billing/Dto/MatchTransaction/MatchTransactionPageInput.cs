@@ -13,6 +13,8 @@ namespace SntBackend.Application.Billing.Dto.MatchTransaction
         public string EtdEnd { get; set; }
         public string PaymentDateStart { get; set; }
         public string PaymentDateEnd { get; set; }
+        public string TaxInvoiceDateStart { get; set; }
+        public string TaxInvoiceDateEnd { get; set; }
         public string SettleCompany { get; set; }
         public string Currency { get; set; }
         public string WriteOffBank { get; set; }

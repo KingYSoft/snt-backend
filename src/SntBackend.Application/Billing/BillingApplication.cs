@@ -168,6 +168,7 @@ SELECT NEWID(), @counterAmount, 0, @matchGroup, 0, @matchDate, @counterPk, '', @
                 ["job_number"] = "t.ah_jobnumber",
                 ["transaction_num"] = "t.ah_transactionnum",
                 ["ah_invoicedate"] = "t.ah_invoicedate",
+                ["taxInvoiceDate"] = "t.ah_invoicedate",
                 ["ah_ledger"] = "t.ah_ledger",
                 ["ah_transactiontype"] = "t.ah_transactiontype",
                 ["ah_systemcreatebranch"] = "t.ah_systemcreatebranch",
@@ -661,6 +662,17 @@ GROUP BY al_ah
             {
                 whereIf += " AND t.ah_invoicedate < DATEADD(day, 1, @paymentDateEnd) ";
                 dp.Add("paymentDateEnd", input.PaymentDateEnd);
+            }
+
+            if (!string.IsNullOrWhiteSpace(input.TaxInvoiceDateStart))
+            {
+                whereIf += " AND t.ah_invoicedate >= @taxInvoiceDateStart ";
+                dp.Add("taxInvoiceDateStart", input.TaxInvoiceDateStart);
+            }
+            if (!string.IsNullOrWhiteSpace(input.TaxInvoiceDateEnd))
+            {
+                whereIf += " AND t.ah_invoicedate < DATEADD(day, 1, @taxInvoiceDateEnd) ";
+                dp.Add("taxInvoiceDateEnd", input.TaxInvoiceDateEnd);
             }
 
             return whereIf;
